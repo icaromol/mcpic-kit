@@ -11,3 +11,5 @@ Shared base for the mcpic tools.
 A template alone is copied once and drifts, so anything that must stay equal ships as a package.
 
 See [docs/contract.md](docs/contract.md).
+
+License: [AGPL-3.0-or-later](LICENSE).
