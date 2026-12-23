@@ -1,0 +1,12 @@
+# pnpm 12 rejects unknown keys, so a typo here fails the install.
+# Refuse versions published less than 7 days ago (minutes).
+minimumReleaseAge: 10080
+trustPolicy: no-downgrade
+blockExoticSubdeps: true
+strictDepBuilds: true
+# No dependency runs install scripts unless reviewed and listed here.
+allowBuilds: {}
+
+packages:
+  - packages/*
+  - example

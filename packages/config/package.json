@@ -1,0 +1,41 @@
+{
+  "name": "@mcpic/config",
+  "version": "0.0.0",
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "description": "Shared TypeScript, Biome, tsdown and Playwright configuration for the mcpic tools",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/icaromol/mcpic-kit.git",
+    "directory": "packages/config"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "exports": {
+    "./biome": "./biome-shared.json",
+    "./tsconfig/*": "./tsconfig/*",
+    "./tsdown": {
+      "types": "./tsdown.d.ts",
+      "default": "./tsdown.js"
+    },
+    "./playwright": {
+      "types": "./playwright.d.ts",
+      "default": "./playwright.js"
+    }
+  },
+  "files": [
+    "biome-shared.json",
+    "tsconfig",
+    "tsdown.js",
+    "tsdown.d.ts",
+    "playwright.js",
+    "playwright.d.ts"
+  ],
+  "peerDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@playwright/test": "1.66.0",
+    "tsdown": "0.23.10",
+    "typescript": "7.0.2"
+  }
+}

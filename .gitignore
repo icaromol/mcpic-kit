@@ -8,3 +8,7 @@ coverage/
 .local/
 *Zone.Identifier
 .claude/settings.local.json
+dist-page/
+test-results/
+playwright-report/
+*.tsbuildinfo

@@ -1,0 +1,21 @@
+{
+  "name": "mcpic-kit",
+  "private": true,
+  "license": "AGPL-3.0-or-later",
+  "type": "module",
+  "packageManager": "pnpm@12.18.0",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "check": "biome check --error-on-warnings . && pnpm -r --if-present typecheck",
+    "test": "vitest run",
+    "build": "pnpm -r --if-present build",
+    "test:e2e": "pnpm --filter @mcpic/example test:e2e"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@mcpic/config": "workspace:*",
+    "vitest": "5.1.2"
+  }
+}
