@@ -95,6 +95,8 @@ One version of each, in every repository. A change starts here.
 | @types/node | 26.6.12 |
 | @types/react, @types/react-dom | 19.3.4, 19.3.0 |
 
+TypeScript 7.0.2 applies to tools and to the MCP server. The public site stays on TypeScript 6, because `astro check` does not accept 7.
+
 Pin exact versions. Copy `pnpm-workspace.yaml` from this repository (without `packages`): it refuses releases younger than 7 days and unreviewed install scripts.
 
 ## Package names
