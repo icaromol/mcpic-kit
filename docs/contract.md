@@ -82,7 +82,7 @@ One version of each, in every repository. A change starts here.
 
 | Tool | Version |
 | --- | --- |
-| Node | 26.15.1 (`mise.toml`); packages declare `>=26` |
+| Node | 26.15.1 (`mise.toml`); packages declare `>=24` |
 | pnpm | 12.18.0 (`packageManager`) |
 | TypeScript | 7.0.2 |
 | Biome | 2.6.11 |
