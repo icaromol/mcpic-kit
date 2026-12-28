@@ -16,7 +16,7 @@ Copy them from [`templates/workflows/`](../templates/workflows) and pin a commit
 
 1. A push to `main` runs release-please, which opens or updates the release PR.
 2. The same run verifies the head commit of that PR.
-3. If it passes and that commit still contains the tip of `main`, the run reports the required checks as commit statuses on it, squash merges the PR (only if its head is still that commit) and starts `release.yml` again. If `main` moved during verify, the run does none of this and ends green: the run queued by that push updates the PR and verifies it again. This needs `"always-update": true` in `release-please-config.json`; without it release-please may not rebase a PR whose content did not change, and the merge never happens.
+3. If it passes and that commit still contains the tip of `main`, the run reports the required checks as commit statuses on it, squash merges the PR (only if its head is still that commit) and starts `release.yml` again. If `main` moved during verify, the run does none of this and ends green: the run queued by that push updates the PR and verifies it again. This needs `"always-update": true` in `release-please-config.json`; without it release-please may not rebase a PR whose content did not change, and the merge never happens. `"ignore-pull-request-overrides": true` is required too: without it release-please reads `BEGIN_COMMIT_OVERRIDE` from the current body of merged PRs, which the author of a PR from a fork can still edit after the merge. With no approval step, that author would choose the version and the changelog of the next publish. The option turns overrides off for maintainers as well.
 4. The second run creates the tag and the GitHub release, verifies the released commit again and packs it.
 5. A job that installs nothing publishes the tarball to npm through [trusted publishing](https://docs.npmjs.com/trusted-publishers), with provenance.
 6. If the repository has a `server.json`, the server is published to the MCP Registry with `mcp-publisher login github-oidc`.
@@ -137,7 +137,7 @@ Add the config, the manifest and the workflows in one PR with a `ci:` title, whi
 | Verify fails on the release PR | Nothing was merged. Fix `main`; the PR updates and is verified again. For a flaky test, "Re-run failed jobs". |
 | The release PR is behind `main` and was not merged | Nothing to do: the run queued by the newer push updates and verifies it. If the PR stays behind, set `"always-update": true` in `release-please-config.json`. |
 | Merge refused | Read the step's log: a required check or review that the run does not report, or the PR head moved. |
-| Release PR merged but the second run did not start | `gh workflow run release.yml --repo icaromol/<repo> --ref main`. |
+| Release PR merged but the second run did not start | "Re-run failed jobs": the merge job sees the PR is already merged and only starts the run. Or `gh workflow run release.yml --repo icaromol/<repo> --ref main`. |
 | Verify fails on the released commit | The tag and GitHub release exist, npm has nothing. "Re-run failed jobs" if flaky; otherwise land a `fix:`, which releases the next version. |
 | npm or MCP Registry publish fails | Fix the cause (usually the trusted publisher fields) and "Re-run failed jobs". Published versions are skipped. |
 | The tag exists, npm does not have the version and no job can be re-run | The release job failed after tagging. Land a `fix:` to release the next version, or publish from the tag by hand. |

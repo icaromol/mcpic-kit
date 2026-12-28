@@ -120,6 +120,18 @@ jobs:
             echo "Unexpected release PR title: $TITLE" >&2
             exit 1
           fi
+          start_publish_run() {
+            caller=${GITHUB_WORKFLOW_REF%@*}
+            gh workflow run "${caller##*/}" --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
+          }
+          # A re-run after a failed dispatch: the squash left this commit behind the base branch,
+          # and a merge made with GITHUB_TOKEN starts no push run.
+          pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER")
+          merged=$(jq -r --arg sha "$SHA" '.merged and .head.sha == $sha' <<<"$pr")
+          if [ "$merged" = true ]; then
+            start_publish_run
+            exit 0
+          fi
           # A commit that reached the base branch during verify would ship without being in the
           # changelog or the version. --match-head-commit only guards the head of the PR.
           behind=$(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_REF_NAME...$SHA" --jq .behind_by)
@@ -137,8 +149,7 @@ jobs:
           done <<<"$CONTEXTS"
           gh pr merge "$NUMBER" --repo "$GITHUB_REPOSITORY" --squash \
             --match-head-commit "$SHA" --subject "$TITLE (#$NUMBER)" --body ""
-          caller=${GITHUB_WORKFLOW_REF%@*}
-          gh workflow run "${caller##*/}" --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
+          start_publish_run
 
   verify-release:
     name: Released commit

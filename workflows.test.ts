@@ -89,6 +89,13 @@ describe("workflows", () => {
     );
     expect(release).not.toMatch(/NPM_TOKEN|NODE_AUTH_TOKEN|secrets\./);
   });
+
+  it("keeps PR bodies from choosing the next release", () => {
+    const config = JSON.parse(
+      readFileSync("templates/release-please-config.json", "utf8"),
+    );
+    expect(config["ignore-pull-request-overrides"]).toBe(true);
+  });
 });
 
 describe("release steps", () => {
@@ -150,7 +157,15 @@ describe("release steps", () => {
     expect(result.output).toBe("");
   });
 
-  const merge = (title: string, gh = "", compare = "echo 0") =>
+  const state = (merged: boolean, sha = "abc") =>
+    `echo '${JSON.stringify({ merged, head: { sha } })}'`;
+
+  const merge = (
+    title: string,
+    gh = "",
+    compare = "echo 0",
+    pr = state(false),
+  ) =>
     run(
       "Report the checks, merge and start the publish run",
       {
@@ -163,7 +178,9 @@ describe("release steps", () => {
         GITHUB_SERVER_URL: "https://github.com",
         GITHUB_RUN_ID: "1",
       },
-      { gh: `case "$2" in */compare/*) ${compare}; exit ;; esac\n${gh}` },
+      {
+        gh: `case "$2" in */compare/*) ${compare}; exit ;; */pulls/7) ${pr}; exit ;; esac\n${gh}`,
+      },
     );
 
   it.each(["chore(main): release 1.2.0", "chore: release main"])(
@@ -171,36 +188,72 @@ describe("release steps", () => {
     (title) => {
       const { status, calls } = merge(title);
       expect(status).toBe(0);
-      expect(calls).toHaveLength(5);
-      expect(calls[0]).toBe(
+      expect(calls).toHaveLength(6);
+      expect(calls[0]).toBe("gh api repos/owner/tool/pulls/7");
+      expect(calls[1]).toBe(
         "gh api repos/owner/tool/compare/main...abc --jq .behind_by",
       );
-      expect(calls[1]).toContain(
+      expect(calls[2]).toContain(
         "statuses/abc -f state=success -f context=ci / Verify",
       );
-      expect(calls[2]).toContain(
+      expect(calls[3]).toContain(
         "context=pr-title / Conventional Commits title",
       );
-      expect(calls[3]).toContain("pr merge 7");
-      expect(calls[3]).toContain("--squash --match-head-commit abc");
-      expect(calls[4]).toBe(
+      expect(calls[4]).toContain("pr merge 7");
+      expect(calls[4]).toContain("--squash --match-head-commit abc");
+      expect(calls[5]).toBe(
         "gh workflow run release.yml --repo owner/tool --ref main",
       );
     },
   );
 
-  it("leaves a PR that is behind the base branch alone", () => {
-    const result = merge("chore(main): release 1.2.0", "", "echo 1");
+  it("only dispatches when that commit is already merged", () => {
+    const result = merge(
+      "chore(main): release 1.2.0",
+      "",
+      "echo 1",
+      state(true),
+    );
     expect(result.status).toBe(0);
     expect(result.calls).toEqual([
+      "gh api repos/owner/tool/pulls/7",
+      "gh workflow run release.yml --repo owner/tool --ref main",
+    ]);
+  });
+
+  it("fails when the dispatch of a merged PR fails again", () => {
+    const result = merge(
+      "chore(main): release 1.2.0",
+      "exit 1",
+      "echo 1",
+      state(true),
+    );
+    expect(result.status).not.toBe(0);
+  });
+
+  it.each([
+    ["is open", state(false)],
+    ["was merged at another commit", state(true, "def")],
+  ])("leaves a PR that is behind and %s alone", (_, pr) => {
+    const result = merge("chore(main): release 1.2.0", "", "echo 1", pr);
+    expect(result.status).toBe(0);
+    expect(result.calls).toEqual([
+      "gh api repos/owner/tool/pulls/7",
       "gh api repos/owner/tool/compare/main...abc --jq .behind_by",
     ]);
+  });
+
+  it("fails and writes nothing when the PR state cannot be read", () => {
+    const result = merge("chore(main): release 1.2.0", "", "echo 0", "exit 1");
+    expect(result.status).not.toBe(0);
+    expect(result.calls).toEqual(["gh api repos/owner/tool/pulls/7"]);
   });
 
   it("fails and writes nothing when the comparison fails", () => {
     const result = merge("chore(main): release 1.2.0", "", "exit 1");
     expect(result.status).not.toBe(0);
     expect(result.calls).toEqual([
+      "gh api repos/owner/tool/pulls/7",
       "gh api repos/owner/tool/compare/main...abc --jq .behind_by",
     ]);
   });
