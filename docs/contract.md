@@ -105,10 +105,11 @@ Pin exact versions. Copy `pnpm-workspace.yaml` from this repository (without `pa
 | --- | --- | --- |
 | `@mcpic/config` | shared configuration | mcpic-kit |
 | `@mcpic/ui` | header, footer, colors (not created yet) | mcpic-kit |
-| `@mcpic/svgify` | tool | svgify |
+| `@mcpic/svgify` | tool | mcpic-svgify |
 | `@mcpic/blur` | tool | mcpic-blur |
 | `@mcpic/mask` | tool | mcpic-mask |
-| `mcpic` | the MCP server, run with `npx mcpic` | mcpic |
+| `@mcpic/logokit` | tool | mcpic-logokit |
+| `@mcpic/mcp` | the MCP server, run with `npx -y @mcpic/mcp` | mcpic |
 
 `@mcpic/example` is private and is never published.
 

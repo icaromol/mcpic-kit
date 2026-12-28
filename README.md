@@ -14,6 +14,18 @@ A template alone is copied once and drifts, so anything that must stay equal shi
 
 See [docs/contract.md](docs/contract.md).
 
+## Where it fits
+
+| Part | What it is | Package |
+| --- | --- | --- |
+| [mcpic](https://github.com/icaromol/mcpic) | The MCP server. Run it with `npx -y @mcpic/mcp`. | `@mcpic/mcp` |
+| [mcpic-svgify](https://github.com/icaromol/mcpic-svgify) | Engine: trace an image to SVG. | `@mcpic/svgify` |
+| [mcpic-blur](https://github.com/icaromol/mcpic-blur) | Engine: blur an image. | `@mcpic/blur` |
+| [mcpic-mask](https://github.com/icaromol/mcpic-mask) | Engine: redact parts of an image. | `@mcpic/mask` |
+| [mcpic-logokit](https://github.com/icaromol/mcpic-logokit) | Engine: export a logo. | `@mcpic/logokit` |
+| mcpic-kit (this repository) | The shared base: contract, configuration, CI. | `@mcpic/config` (not on npm) |
+| [mcpic.app](https://mcpic.app) | The website. | |
+
 ```sh
 pnpm install
 pnpm check
