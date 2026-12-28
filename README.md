@@ -4,15 +4,15 @@
 
 Shared base for the mcpic tools.
 
-**Status:** early. The contract, the shared configuration (`packages/config`) and a minimal example (`example/`) exist.
+**Status:** early. The contract, the shared configuration (`packages/config`), a minimal example (`example/`) and reusable CI and release workflows (not yet run on GitHub) exist.
 
 - A project template for a new tool.
 - Packages for what must stay the same: header, footer, colors, lint and TypeScript config.
-- Reusable CI workflows.
+- Reusable CI and release workflows.
 
 A template alone is copied once and drifts, so anything that must stay equal ships as a package.
 
-See [docs/contract.md](docs/contract.md).
+See [docs/contract.md](docs/contract.md), [docs/release.md](docs/release.md) and [docs/playbook.md](docs/playbook.md).
 
 ## Where it fits
 
