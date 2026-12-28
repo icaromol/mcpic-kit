@@ -1,0 +1,29 @@
+# npm checks the name of this file, not of the reusable one: keep it `release.yml`
+# and register that name as the trusted publisher of each package.
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    permissions:
+      actions: write
+      contents: write
+      id-token: write
+      issues: write
+      pull-requests: write
+      statuses: write
+    # Replace the zeros with a commit of mcpic-kit.
+    uses: icaromol/mcpic-kit/.github/workflows/reusable-release.yml@0000000000000000000000000000000000000000
+    # A repository without Playwright tests adds:
+    # with:
+    #   e2e: false

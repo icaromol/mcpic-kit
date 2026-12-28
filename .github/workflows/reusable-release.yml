@@ -1,0 +1,219 @@
+# release-please -> verify -> merge the release PR -> publish. See docs/release.md.
+#
+# The release PR is made with GITHUB_TOKEN, so its pull_request workflows do not run by
+# themselves. This run verifies the PR head itself, reports the required checks as commit
+# statuses, merges, and dispatches the caller again (workflow_dispatch is one of the two
+# events GITHUB_TOKEN can trigger). The second run tags, verifies that commit and publishes.
+name: Reusable release
+
+on:
+  workflow_call:
+    inputs:
+      e2e:
+        type: boolean
+        default: true
+      browsers:
+        type: string
+        default: chromium
+      playwright-dir:
+        type: string
+        default: "."
+      required-statuses:
+        description: Names of the checks the branch rules require, one per line.
+        type: string
+        default: |
+          ci / Verify
+          pr-title / Conventional Commits title
+
+permissions: {}
+
+jobs:
+  release-please:
+    name: release-please
+    if: github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    outputs:
+      released: ${{ steps.release.outputs.releases_created }}
+      sha: ${{ steps.summary.outputs.sha }}
+      paths: ${{ steps.release.outputs.paths_released }}
+    steps:
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
+        id: release
+      - name: Find the released commit
+        id: summary
+        env:
+          OUTPUTS: ${{ toJSON(steps.release.outputs) }}
+        run: |
+          sha=$(jq -r '[to_entries[] | select(.key == "sha" or (.key | endswith("--sha"))) | .value][0] // ""' <<<"$OUTPUTS")
+          # An empty ref would check out the commit that started the run, not the released one.
+          if [ -z "$sha" ] && [ "$(jq -r .releases_created <<<"$OUTPUTS")" = true ]; then
+            echo "release-please created a release but returned no commit sha" >&2
+            exit 1
+          fi
+          echo "sha=$sha" >>"$GITHUB_OUTPUT"
+
+  # Its own job: a failure here must not lose the outputs of a release already created.
+  release-pr:
+    name: Find the release PR
+    needs: release-please
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      number: ${{ steps.pr.outputs.number }}
+      sha: ${{ steps.pr.outputs.sha }}
+      title: ${{ steps.pr.outputs.title }}
+    steps:
+      # Looked up instead of read from release-please: it reports the PR only when it changes it.
+      - name: Find the open release PR
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pulls=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&base=$GITHUB_REF_NAME&per_page=100")
+          pr=$(jq -c --arg repo "$GITHUB_REPOSITORY" --arg head "release-please--branches--$GITHUB_REF_NAME" \
+            '[.[] | select(.user.login == "github-actions[bot]" and .head.repo.full_name == $repo and (.head.ref | startswith($head)))][0] // empty' <<<"$pulls")
+          if [ -n "$pr" ]; then
+            jq -r '"number=\(.number)", "sha=\(.head.sha)", "title=\(.title)"' <<<"$pr" >>"$GITHUB_OUTPUT"
+          fi
+
+  verify-pr:
+    name: Release PR
+    needs: release-pr
+    if: needs.release-pr.outputs.number != ''
+    permissions:
+      contents: read
+    uses: ./.github/workflows/reusable-verify.yml
+    with:
+      ref: ${{ needs.release-pr.outputs.sha }}
+      e2e: ${{ inputs.e2e }}
+      browsers: ${{ inputs.browsers }}
+      playwright-dir: ${{ inputs.playwright-dir }}
+
+  merge:
+    name: Merge the release PR
+    needs: [release-pr, verify-pr]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: write
+      statuses: write
+    steps:
+      - name: Report the checks, merge and start the publish run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ needs.release-pr.outputs.number }}
+          SHA: ${{ needs.release-pr.outputs.sha }}
+          TITLE: ${{ needs.release-pr.outputs.title }}
+          CONTEXTS: ${{ inputs.required-statuses }}
+        run: |
+          # The PR title check did not run on this PR either.
+          if ! [[ "$TITLE" =~ ^chore(\([^\)]*\))?:\ release(\ |$) ]]; then
+            echo "Unexpected release PR title: $TITLE" >&2
+            exit 1
+          fi
+          # A commit that reached the base branch during verify would ship without being in the
+          # changelog or the version. --match-head-commit only guards the head of the PR.
+          behind=$(gh api "repos/$GITHUB_REPOSITORY/compare/$GITHUB_REF_NAME...$SHA" --jq .behind_by)
+          if [ "$behind" != 0 ]; then
+            echo "Release PR #$NUMBER is behind $GITHUB_REF_NAME by $behind commit(s), not merging. The run queued by that push updates and verifies it again."
+            exit 0
+          fi
+          while IFS= read -r context; do
+            [ -n "$context" ] || continue
+            gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA" \
+              -f state=success \
+              -f context="$context" \
+              -f description="Verified by the release run" \
+              -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          done <<<"$CONTEXTS"
+          gh pr merge "$NUMBER" --repo "$GITHUB_REPOSITORY" --squash \
+            --match-head-commit "$SHA" --subject "$TITLE (#$NUMBER)" --body ""
+          caller=${GITHUB_WORKFLOW_REF%@*}
+          gh workflow run "${caller##*/}" --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
+
+  verify-release:
+    name: Released commit
+    needs: release-please
+    if: needs.release-please.outputs.released == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/reusable-verify.yml
+    with:
+      ref: ${{ needs.release-please.outputs.sha }}
+      e2e: ${{ inputs.e2e }}
+      browsers: ${{ inputs.browsers }}
+      playwright-dir: ${{ inputs.playwright-dir }}
+      pack-dirs: ${{ needs.release-please.outputs.paths }}
+
+  # Holds the OIDC token, so it installs nothing and runs no code from the repository.
+  publish:
+    name: Publish to npm
+    needs: verify-release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.15.1
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-tarballs
+          path: tarballs
+      - name: Publish with provenance
+        run: |
+          for tarball in ./tarballs/*.tgz; do
+            manifest=$(tar -xOzf "$tarball" package/package.json)
+            name=$(jq -r .name <<<"$manifest")
+            version=$(jq -r .version <<<"$manifest")
+            # Lets "Re-run failed jobs" finish a publish that stopped halfway.
+            if [ "$(npm view "$name@$version" version 2>/dev/null)" = "$version" ]; then
+              echo "$name@$version is already on npm"
+              continue
+            fi
+            npm publish "$tarball" --access public --provenance --ignore-scripts
+          done
+
+  mcp-registry:
+    name: Publish to the MCP Registry
+    needs: [release-please, verify-release, publish]
+    if: needs.verify-release.outputs.server-json == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.45
+      MCP_PUBLISHER_SHA256: bc5788bfe84a5766eaed844a17116c12dc4ea1e90d840fa2fa723f7561d05a83
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.sha }}
+          persist-credentials: false
+      - name: Check the versions in server.json
+        run: |
+          version=$(jq -r .version package.json)
+          jq -e --arg v "$version" '.version == $v and all(.packages[]?; .version == $v)' server.json >/dev/null || {
+            echo "server.json does not carry version $version" >&2
+            exit 1
+          }
+      - name: Download mcp-publisher
+        run: |
+          curl --fail --location --silent --show-error --output mcp-publisher.tar.gz \
+            "https://github.com/modelcontextprotocol/registry/releases/download/$MCP_PUBLISHER_VERSION/mcp-publisher_linux_amd64.tar.gz"
+          echo "$MCP_PUBLISHER_SHA256  mcp-publisher.tar.gz" | sha256sum --check
+          tar -xzf mcp-publisher.tar.gz mcp-publisher
+      - run: ./mcp-publisher login github-oidc
+      - run: ./mcp-publisher publish --skip-existing

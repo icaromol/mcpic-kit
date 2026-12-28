@@ -159,6 +159,8 @@ Every tool repository has these.
 
 In this repository `check`, `test`, `build` and `test:e2e` run from the root.
 
+CI, PR titles and releases use the reusable workflows of this repository: see [release.md](release.md).
+
 End-to-end tests run on Chromium with one worker. Do not run the e2e of two repositories at the same time on the dev machine.
 
 ## License
