@@ -171,6 +171,9 @@ jobs:
     needs: verify-release
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Looked up in the caller repository. Its branch rule (main only) and the same name in the
+    # npm trusted publisher keep other branches from publishing. See docs/release.md.
+    environment: npm
     permissions:
       id-token: write
     steps:

@@ -90,6 +90,13 @@ describe("workflows", () => {
     expect(release).not.toMatch(/NPM_TOKEN|NODE_AUTH_TOKEN|secrets\./);
   });
 
+  it("publishes from the environment that the npm trusted publisher requires", () => {
+    const job = release
+      .split("\n  publish:\n")[1]
+      ?.split("\n  mcp-registry:\n")[0];
+    expect(job).toMatch(/^ {4}environment: npm$/m);
+  });
+
   it("keeps PR bodies from choosing the next release", () => {
     const config = JSON.parse(
       readFileSync("templates/release-please-config.json", "utf8"),
