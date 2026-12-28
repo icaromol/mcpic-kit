@@ -23,7 +23,7 @@ See [docs/contract.md](docs/contract.md).
 | [mcpic-blur](https://github.com/icaromol/mcpic-blur) | Engine: blur an image. | `@mcpic/blur` |
 | [mcpic-mask](https://github.com/icaromol/mcpic-mask) | Engine: redact parts of an image. | `@mcpic/mask` |
 | [mcpic-logokit](https://github.com/icaromol/mcpic-logokit) | Engine: export a logo. | `@mcpic/logokit` |
-| mcpic-kit (this repository) | The shared base: contract, configuration, CI. | `@mcpic/config` (not on npm) |
+| mcpic-kit (this repository) | The shared base: contract, configuration and an example. | `@mcpic/config` (not on npm) |
 | [mcpic.app](https://mcpic.app) | The website. | |
 
 ```sh
